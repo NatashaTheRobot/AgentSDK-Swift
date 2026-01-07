@@ -43,39 +43,52 @@ import AgentSDK_Swift
 // Register OpenAI models
 ModelProvider.shared.registerOpenAIModels(apiKey: "your-api-key-here")
 
-// Create a tool
-let weatherTool = Tool<Void>(
-    name: "getWeather",
-    description: "Get the current weather for a location",
+// Create a tool that calculates a sum
+let calculateTool = Tool<Void>(
+    name: "calculateSum",
+    description: "Calculate the sum of two numbers",
     parameters: [
         Tool.Parameter(
-            name: "location",
-            description: "The location to get weather for",
-            type: .string
+            name: "a",
+            description: "First number",
+            type: .number
+        ),
+        Tool.Parameter(
+            name: "b",
+            description: "Second number",
+            type: .number
         )
     ],
-    execute: { params, _ in
-        let location = params["location"] as? String ?? "Unknown"
-        return "It's sunny and 72°F in \(location)"
+    execute: { parameters, _ in
+        guard let a = parameters["a"] as? Double,
+              let b = parameters["b"] as? Double else {
+            return "Invalid numbers provided"
+        }
+
+        let sum = a + b
+        return "The sum of \(a) and \(b) is \(sum)"
     }
 )
 
-// Create an agent
+// Create agent with the calculation tool
 let agent = Agent<Void>(
-    name: "WeatherAssistant",
-    instructions: "You are a helpful weather assistant."
-).addTool(weatherTool)
+    name: "CalculatorAssistant",
+    instructions: """
+    You are a helpful assistant that can perform math calculations.
+    When asked about calculations, use the calculateSum tool to add numbers together.
+    """
+).addTool(calculateTool)
 
 // Run the agent
 Task {
     do {
         let result = try await AgentRunner.run(
             agent: agent,
-            input: "What's the weather like in San Francisco?",
+            input: "What is 42 + 17?",
             context: ()
         )
         
-        print(result.finalOutput)
+        print(result.finalOutput ?? "No output")
     } catch {
         print("Error: \(error)")
     }
@@ -141,15 +154,39 @@ let result = try await AgentRunner.runStreamed(
 
 ## Running the Example
 
-The project includes a simple example application that demonstrates how to use the SDK:
+The project includes a simple example application that demonstrates how to use the SDK.
 
-```bash
-# Set your OpenAI API key
-export OPENAI_API_KEY=your_api_key_here
+To run the example:
 
-# Run the example
-swift run SimpleApp
-```
+1.  **Set your OpenAI API Key**:
+
+    Provide your OpenAI API key as an environment variable.
+
+    ```bash
+    export OPENAI_API_KEY="your_api_key_here"
+    ```
+
+2.  **Run the `SimpleApp` target**:
+
+    Use the following command to run the example application.
+
+    ```bash
+    swift run SimpleApp
+    ```
+
+3.  **Expected Output**:
+
+    You should see output similar to the following, where the agent uses the `calculateSum` tool to answer the question.
+
+    ```
+    🤖 AgentSDK-Swift Simple Demo
+    ==============================
+
+    Sending query: What is 42 + 17?
+    The sum of 42 and 17 is 59.
+
+    Demo complete! 👋
+    ```
 
 ## Documentation
 
