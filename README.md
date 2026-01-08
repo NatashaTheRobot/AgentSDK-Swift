@@ -39,43 +39,52 @@ Here's a simple example to get you started:
 
 ```swift
 import AgentSDK_Swift
+import Foundation
+
+// It's recommended to set your OpenAI API key as an environment variable
+guard let apiKey = ProcessInfo.processInfo.environment["OPENAI_API_KEY"] else {
+    fatalError("OPENAI_API_KEY environment variable not set")
+}
 
 // Register OpenAI models
-ModelProvider.shared.registerOpenAIModels(apiKey: "your-api-key-here")
+await ModelProvider.shared.registerOpenAIModels(apiKey: apiKey)
 
-// Create a tool
-let weatherTool = Tool<Void>(
-    name: "getWeather",
-    description: "Get the current weather for a location",
+// Create a tool that calculates a sum
+let calculateTool = Tool<Void>(
+    name: "calculateSum",
+    description: "Calculate the sum of two numbers",
     parameters: [
-        Tool.Parameter(
-            name: "location",
-            description: "The location to get weather for",
-            type: .string
-        )
+        .init(name: "a", description: "First number", type: .number),
+        .init(name: "b", description: "Second number", type: .number)
     ],
-    execute: { params, _ in
-        let location = params["location"] as? String ?? "Unknown"
-        return "It's sunny and 72°F in \(location)"
+    execute: { parameters, _ in
+        guard let a = parameters["a"] as? Double,
+              let b = parameters["b"] as? Double else {
+            return "Invalid numbers provided"
+        }
+        let sum = a + b
+        return "The sum of \(a) and \(b) is \(sum)"
     }
 )
 
-// Create an agent
+// Create an agent with the calculation tool
 let agent = Agent<Void>(
-    name: "WeatherAssistant",
-    instructions: "You are a helpful weather assistant."
-).addTool(weatherTool)
+    name: "CalculatorAssistant",
+    instructions: "You are a helpful assistant that can perform math calculations."
+).addTool(calculateTool)
 
-// Run the agent
+// Run the agent with streaming
 Task {
     do {
-        let result = try await AgentRunner.run(
+        print("Sending query: What is 42 + 17?")
+        let _ = try await AgentRunner.runStreamed(
             agent: agent,
-            input: "What's the weather like in San Francisco?",
+            input: "What is 42 + 17?",
             context: ()
-        )
-        
-        print(result.finalOutput)
+        ) { content in
+            print(content, terminator: "")
+        }
+        print()
     } catch {
         print("Error: \(error)")
     }
